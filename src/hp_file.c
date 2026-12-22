@@ -37,8 +37,8 @@ static HP_info *get_hp_info(int fileDesc) {
  * and closes the file.
  * Returns HP_OK on success or HP_ERROR otherwise
  */
-HP_ErrorCode HP_CreateFile(const char *fileName) {
-  if (fileName == NULL) {
+HP_ErrorCode HP_CreateFile(const char *fileName, int recordSize) {
+  if (fileName == NULL || recordSize <= 0 || recordSize > BF_BLOCK_SIZE) {
     return HP_ERROR;
   }
 
@@ -70,7 +70,8 @@ HP_ErrorCode HP_CreateFile(const char *fileName) {
   strcpy(info->file_type, "HEAP_FILE");
   info->last_block_id = 0;               /* File has no data blocks yet */
   info->last_block_records = 0;          /* Records in the last block */
-  info->max_records_block = RECORDS_PER_BLOCK;
+  info->record_size = recordSize;
+  info->max_records_block = BF_BLOCK_SIZE / recordSize;
   info->iter_block_id = 0;
   info->iter_position = 0;
   info->iter_search_id = -1;
@@ -179,9 +180,9 @@ HP_ErrorCode HP_CloseFile(int fileDesc) {
  * Updates the file metadata accordingly.
  * Returns HP_OK on success or HP_ERROR otherwise.
  */
-HP_ErrorCode HP_InsertEntry(int fileDesc, Record record) {
+HP_ErrorCode HP_InsertEntry(int fileDesc, const void *record) {
   HP_info *info = get_hp_info(fileDesc);
-  if (info == NULL) {
+  if (info == NULL || record == NULL) {
     return HP_ERROR;
   }
 
@@ -210,7 +211,7 @@ HP_ErrorCode HP_InsertEntry(int fileDesc, Record record) {
     return HP_ERROR;
   }
 
-  if (blockSetRecord(block, slot, record) != 0) { /* automatically does SetDirty */
+  if (blockSetRawRecord(block, slot, record, info->record_size) != 0) { /* automatically does SetDirty */
     BF_UnpinBlock(block);
     BF_Block_Destroy(&block);
     return HP_ERROR;
@@ -328,7 +329,7 @@ HP_ErrorCode HP_PrintAllEntries(int fileDesc, char *fieldName, void *value) {
  * Returns HP_OK on success, HP_ERROR if the arguments or the position are invalid
  * or if any step fails.
  */
-HP_ErrorCode HP_GetEntry(int fileDesc, int blockid, int position, Record *record) {
+HP_ErrorCode HP_GetEntry(int fileDesc, int blockid, int position, void *record) {
   HP_info *info = get_hp_info(fileDesc);
   if (info == NULL || record == NULL) {
     return HP_ERROR;
@@ -349,7 +350,7 @@ HP_ErrorCode HP_GetEntry(int fileDesc, int blockid, int position, Record *record
     return HP_ERROR;
   }
 
-  if (blockGetRecord(block, position, record) != 0) {
+  if (blockGetRawRecord(block, position, record, info->record_size) != 0) {
     BF_UnpinBlock(block);
     BF_Block_Destroy(&block);
     return HP_ERROR;
@@ -463,7 +464,7 @@ HP_ErrorCode HP_GetNextRecordWithID(int fileDesc, Record *record, void *value) {
 /**
  * Returns the number of valid records in block blockid, or 0 if blockid is not a valid data block.
  */
-HP_ErrorCode HP_GetBlockRecords(int fileDesc, int blockid, Record *records, int *count) {
+HP_ErrorCode HP_GetBlockRecords(int fileDesc, int blockid, void *records, int *count) {
     HP_info *info = get_hp_info(fileDesc);
     if (info == NULL || records == NULL || count == NULL) {
         return HP_ERROR;
@@ -486,7 +487,7 @@ HP_ErrorCode HP_GetBlockRecords(int fileDesc, int blockid, Record *records, int 
     }
 
     for (int s = 0; s < rec_count; s++) {
-        if (blockGetRecord(block, s, &records[s]) != 0) {
+        if (blockGetRawRecord(block, s, (char *)records + s * info->record_size, info->record_size) != 0) {
             BF_UnpinBlock(block);
             BF_Block_Destroy(&block);
             return HP_ERROR;
@@ -502,4 +503,47 @@ HP_ErrorCode HP_GetBlockRecords(int fileDesc, int blockid, Record *records, int 
 
     *count = rec_count;
     return HP_OK;
+}
+
+/*
+ * Overwrites the record at slot position of block blockid with *record.
+ * Returns HP_OK on success, HP_ERROR if the arguments or the position are invalid
+ * or if any step fails.
+ */
+HP_ErrorCode HP_UpdateEntry(int fileDesc, int blockid, int position, const void *record) {
+  HP_info *info = get_hp_info(fileDesc);
+  if (info == NULL || record == NULL) {
+    return HP_ERROR;
+  }
+
+  int count = get_block_record_count(info, blockid);
+  if (count == 0 || position < 0 || position >= count) {
+    return HP_ERROR;
+  }
+
+  BF_Block *block;
+  BF_Block_Init(&block);
+
+  BF_ErrorCode code = BF_GetBlock(fileDesc, blockid, block);
+  if (code != BF_OK) {
+    BF_PrintError(code);
+    BF_Block_Destroy(&block);
+    return HP_ERROR;
+  }
+
+  if (blockSetRawRecord(block, position, record, info->record_size) != 0) {
+    BF_UnpinBlock(block);
+    BF_Block_Destroy(&block);
+    return HP_ERROR;
+  }
+
+  code = BF_UnpinBlock(block);
+  if (code != BF_OK) {
+    BF_PrintError(code);
+    BF_Block_Destroy(&block);
+    return HP_ERROR;
+  }
+
+  BF_Block_Destroy(&block);
+  return HP_OK;
 }

@@ -19,6 +19,7 @@ typedef enum ISAM_ErrorCode {
 ISAM_ErrorCode ISAM_CreateIndex(
     const char *fileName,
     const char *attrName,
+    AttrType attrType,
     const int attrLen
 );
 

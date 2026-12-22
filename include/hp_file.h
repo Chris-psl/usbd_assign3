@@ -21,6 +21,7 @@ typedef struct HP_info {
   int iter_block_id;       /* Iterator: σε ποιο μπλοκ βρισκόμαστε (από 1) */
   int iter_position;       /* Iterator: σε ποια θέση (slot) του μπλοκ βρισκόμαστε (0 έως 5) */
   int iter_search_id;      /* Iterator: ποιο id ψάχναμε στην τελευταία κλήση */
+  int record_size;         /* Μέγεθος εγγραφής */
 } HP_info;
 
 /* Δημιουργεί και αρχικοποιεί ένα άδειο αρχείο σωρού με όνομα fileName. Αν το

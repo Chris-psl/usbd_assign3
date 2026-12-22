@@ -10,10 +10,12 @@
 #define ISAM_MAGIC        0x4953414D /* "ISAM" */
 #define ISAM_MAX_ATTR_LEN 32
 #define ISAM_MAX_FILENAME 512
+#define ISAM_MAX_ATTR_LEN 64
 
 typedef enum ISAM_KeyType {
     ISAM_KEY_INT,
-    ISAM_KEY_STRING
+    ISAM_KEY_STRING,
+    ΙSAM_KEY_FLOAT
 } ISAM_KeyType;
 
 /* Per-open-file scan state for ISAM_GetNextEntry */
@@ -41,6 +43,7 @@ typedef struct ISAM_Info {
     int level2BlockCount;
     int lastBlockId;
     ISAM_Iterator iter;
+    char attrName[20];
 } ISAM_Info;
 
 /* Header at offset 0 of every level-1 and level-2 block */

@@ -30,4 +30,10 @@ int blockSetRecord(BF_Block *block, int slot, Record record);
    Επιστρέφει 0 σε επιτυχία, -1 αν το slot είναι εκτός των ορίων του block. */
 int blockGetRecord(BF_Block *block, int slot, Record *record);
 
+/* Αντιγράφει την record στη θέση slot του block και σημειώνει το block ως
+   dirty, ώστε το επίπεδο BF να το γράψει στον δίσκο.
+   Επιστρέφει 0 σε επιτυχία, -1 αν το slot είναι εκτός των ορίων του block. */
+int blockSetRawRecord(BF_Block *block, int slot, const void *record, int recordSize);
+int blockGetRawRecord(BF_Block *block, int slot, void *record, int recordSize);
+
 #endif  // BLOCK_RECORDS_H

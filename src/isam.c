@@ -55,6 +55,12 @@ int isam_compare_keys(const void *a, const void *b, ISAM_KeyType type, int attrL
         memcpy(&kb, b, sizeof(int));
         return (ka > kb) - (ka < kb);
     }
+    if (type == ISAM_KEY_FLOAT) {
+        float fa, fb;
+        memcpy(&fa, a, sizeof(float));
+        memcpy(&fb, b, sizeof(float));
+        return (fa > fb) - (fa < fb);
+    }
     return strncmp((const char *)a, (const char *)b, (size_t)attrLen);
 }
 
@@ -62,6 +68,8 @@ static void isam_normalize_key(unsigned char *dst, const void *src, ISAM_KeyType
     memset(dst, 0, (size_t)attrLen);
     if (type == ISAM_KEY_INT) {
         memcpy(dst, src, sizeof(int));
+    } else if (type == ISAM_KEY_FLOAT) {
+        memcpy(dst, src, sizeof(float));
     } else {
         size_t len = strnlen((const char *)src, (size_t)attrLen);
         memcpy(dst, src, len);
@@ -146,7 +154,7 @@ static int isam_find_start_block_sorted(ISAM_OpenFile *file, const void *normVal
     return candidateL1;
 }
 
-ISAM_ErrorCode ISAM_CreateIndex(const char *fileName, const char *attrName, const int attrLen) {
+ISAM_ErrorCode ISAM_CreateIndex(const char *fileName, const char *attrName, AttrType attrType, const int attrLen) {
     if (fileName == NULL || fileName[0] == '\0' ||
         attrName == NULL || attrName[0] == '\0' ||
         attrLen <= 0 || attrLen > ISAM_MAX_ATTR_LEN) {
@@ -159,15 +167,28 @@ ISAM_ErrorCode ISAM_CreateIndex(const char *fileName, const char *attrName, cons
         return ISAM_ERROR;
     }
 
-    bool isIntAttr = (strcmp(attrName, "id") == 0 || strcmp(attrName, "postcode") == 0);
-    bool isStrAttr = (strcmp(attrName, "firstname") == 0 ||
-                      strcmp(attrName, "lastname") == 0 ||
-                      strcmp(attrName, "city") == 0);
-    if (isIntAttr && attrLen != (int)sizeof(int)) {
-        isam_set_error(ISAM_ERROR, "Integer attribute must have attrLen == sizeof(int)");
+    ISAM_KeyType keyType;
+    if (attrType == TYPE_INT) {
+        if (attrLen != (int)sizeof(int)) {
+            isam_set_error(ISAM_ERROR, "Integer attribute must have attrLen == sizeof(int)");
+            return ISAM_ERROR;
+        }
+        keyType = ISAM_KEY_INT;
+    }
+    else if (attrType == TYPE_FLOAT) {
+        if (attrLen != (int)sizeof(float)) {
+            isam_set_error(ISAM_ERROR, "Float attribute must have attrLen == sizeof(float)");
+            return ISAM_ERROR;
+        }
+        keyType = ISAM_KEY_FLOAT;
+    }
+    else if (attrType == TYPE_CHAR) {
+        keyType = ISAM_KEY_STRING;
+    }
+    else {
+        isam_set_error(ISAM_ERROR, "Invalid attribute type in ISAM_CreateIndex");
         return ISAM_ERROR;
     }
-    bool isInt = isIntAttr || (!isStrAttr && attrLen == (int)sizeof(int));
 
     char indexFileName[ISAM_MAX_FILENAME];
     int written = snprintf(indexFileName, sizeof(indexFileName), "%s-%s.isam", fileName, attrName);
@@ -205,12 +226,7 @@ ISAM_ErrorCode ISAM_CreateIndex(const char *fileName, const char *attrName, cons
     info->magic = ISAM_MAGIC;
     snprintf(info->attrName, sizeof(info->attrName), "%s", attrName);
     info->attrLen = attrLen;
-    if (isInt) {
-        info->keyType = ISAM_KEY_INT;
-    }
-    else {
-        info->keyType = ISAM_KEY_STRING;
-    }
+    info->keyType = keyType;
     info->entrySize = attrLen + (int)sizeof(int);
     info->maxEntriesPerBlock = (BF_BLOCK_SIZE - (int)sizeof(ISAM_BlockHeader)) / info->entrySize;
     if (info->maxEntriesPerBlock <= 0) {
@@ -320,7 +336,7 @@ ISAM_ErrorCode ISAM_OpenIndexFile(const char *IndexFileName, int *IndexFileDesc)
 
     ISAM_Info *info = (ISAM_Info *)BF_Block_GetData(metaBlock);
     if (info->magic != ISAM_MAGIC ||
-        (info->keyType != ISAM_KEY_INT && info->keyType != ISAM_KEY_STRING) ||
+        (info->keyType != ISAM_KEY_INT && info->keyType != ISAM_KEY_STRING && info->keyType != ISAM_KEY_FLOAT) ||
         info->attrLen <= 0 || info->attrLen > ISAM_MAX_ATTR_LEN ||
         info->maxEntriesPerBlock <= 0 ||
         info->level1StartBlock + info->level1BlockCount > numBlocks) {
