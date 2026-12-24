@@ -29,18 +29,30 @@ int blockGetRecord(BF_Block *block, int slot, Record *record) {
 }
 
 int blockSetRawRecord(BF_Block *block, int slot, const void *record, int recordSize) {
-    if (block == NULL || record == NULL || recordSize <= 0) return -1;
-    if (slot < 0 || (slot + 1) * recordSize > BF_BLOCK_SIZE) return -1;
-    char *data = BF_Block_GetData(block);
-    memcpy(data + (size_t)slot * (size_t)recordSize, record, (size_t)recordSize);
-    BF_Block_SetDirty(block);
-    return 0;
+  if (block == NULL || record == NULL || recordSize <= 0 || recordSize > BF_BLOCK_SIZE)
+    return -1;
+  if (slot < 0 || slot >= BF_BLOCK_SIZE / recordSize)
+    return -1;
+
+  char *data = BF_Block_GetData(block);
+  if (data == NULL)
+    return -1;
+
+  memcpy(data + (size_t)slot * (size_t)recordSize, record, (size_t)recordSize);
+  BF_Block_SetDirty(block);
+  return 0;
 }
 
 int blockGetRawRecord(BF_Block *block, int slot, void *record, int recordSize) {
-    if (block == NULL || record == NULL || recordSize <= 0) return -1;
-    if (slot < 0 || (slot + 1) * recordSize > BF_BLOCK_SIZE) return -1;
-    char *data = BF_Block_GetData(block);
-    memcpy(record, data + (size_t)slot * (size_t)recordSize, (size_t)recordSize);
-    return 0;
+  if (block == NULL || record == NULL || recordSize <= 0 || recordSize > BF_BLOCK_SIZE)
+    return -1;
+  if (slot < 0 || slot >= BF_BLOCK_SIZE / recordSize)
+    return -1;
+
+  char *data = BF_Block_GetData(block);
+  if (data == NULL)
+    return -1;
+
+  memcpy(record, data + (size_t)slot * (size_t)recordSize, (size_t)recordSize);
+  return 0;
 }
