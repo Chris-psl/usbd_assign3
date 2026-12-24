@@ -9,6 +9,8 @@
 #define DBSH_MAX_NAME     20
 #define DBSH_MAX_PATH     256
 #define DBSH_MAX_ATTRS    32
+#define DBSH_MAX_TABLES   64
+#define DBSH_MAX_INDEXES  128
 #define DBSH_MAX_LINE     1024
 #define DBSH_MAX_VAL_LEN  128
 #define DBSH_MAX_REC_SIZE BF_BLOCK_SIZE
@@ -24,9 +26,9 @@
 typedef enum { TYPE_INT = 0, TYPE_CHAR = 1, TYPE_FLOAT = 2 } AttrType;
 
 typedef enum {
-    OP_EQ  = 1, /* =  (συμβατό με ISAM EQUAL) */
-    OP_LT  = 2, /* <  (συμβατό με ISAM LESS_THAN) */
-    OP_GT  = 3, /* >  (συμβατό με ISAM GREATER_THAN) */
+    OP_EQ  = 1, /* =  (compatible with ISAM EQUAL) */
+    OP_LT  = 2, /* <  (compatible with ISAM LESS_THAN) */
+    OP_GT  = 3, /* >  (compatible with ISAM GREATER_THAN) */
     OP_NEQ = 4, /* != */
     OP_LE  = 5, /* <= */
     OP_GE  = 6  /* >= */
@@ -74,7 +76,7 @@ typedef struct {
     int blockCount;         /* Πλήθος μπλοκ του αρχείου .isam */
 } IdxCatEntry;
 
-/* --- Υποχρεωτικό API της εκφώνησης (αυτούσια prototypes) --- */
+/* --- Required Catalog API --- */
 CAT_ErrorCode CAT_Init(const char *dbDir);
 CAT_ErrorCode CAT_Close(void);
 
@@ -107,7 +109,7 @@ CAT_ErrorCode CAT_GetIndexInfo(const char *relName,
                                const char *attrName,
                                IdxCatEntry *outIdx);
 
-/* --- Επεκτάσιμα helpers (δεν αλλάζουν κανένα struct/prototype της εκφώνησης) --- */
+/* Helpers for inspection and path resolution  */
 const char   *CAT_GetDbDir(void);
 void          CAT_BuildPath(char *outPath, int maxLen, const char *fileName);
 void          CAT_BuildIndexPath(char *outPath, int maxLen,
